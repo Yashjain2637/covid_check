@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>COVID Prediction</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #030712;
+            --surface: #0d1117;
+            --card: #111827;
+            --border: rgba(16, 185, 129, 0.2);
+            --green: #10b981;
+            --cyan: #06b6d4;
+            --blue: #3b82f6;
+            --red: #ef4444;
+            --text: #f0fdf4;
+            --muted: #6b7280;
+            --glow-green: 0 0 20px rgba(16,185,129,0.3);
+            --glow-cyan: 0 0 20px rgba(6,182,212,0.3);
+        }
+
+        body {
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--text);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* === ANIMATED BACKGROUND === */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(16,185,129,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(16,185,129,0.04) 1px, transparent 1px);
+            background-size: 40px 40px;
+            animation: gridPulse 4s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes gridPulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .bg-scan {
+            position: fixed;
+            top: -100%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--green), transparent);
+            animation: scanLine 6s linear infinite;
+            pointer-events: none;
+            z-index: 1;
+        }
+        @keyframes scanLine {
+            0% { top: -5%; }
+            100% { top: 105%; }
+        }
+
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.07;
+            pointer-events: none;
+            animation: orbFloat 10s ease-in-out infinite;
+        }
+        .orb1 { width: 600px; height: 600px; background: var(--green); top: -200px; left: -200px; }
+        .orb2 { width: 400px; height: 400px; background: var(--cyan); bottom: -100px; right: -100px; animation-delay: -4s; }
+        .orb3 { width: 300px; height: 300px; background: var(--blue); top: 40%; left: 50%; animation-delay: -7s; }
+
+        @keyframes orbFloat {
+            0%, 100% { transform: translate(0,0); }
+            50% { transform: translate(15px, -15px); }
+        }
+
+        /* Floating particles */
+        .particle {
+            position: fixed;
+            width: 2px; height: 2px;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: rise linear infinite;
+            opacity: 0;
+        }
+        @keyframes rise {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 0.5; }
+            100% { transform: translateY(-10vh) scale(2); opacity: 0; }
+        }
+
+        /* === MAIN CONTAINER === */
+        .wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 520px;
+            padding: 20px;
+            animation: wrapperIn 1s cubic-bezier(0.16,1,0.3,1) both;
+        }
+        @keyframes wrapperIn {
+            from { opacity: 0; transform: translateY(50px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* === HEADER === */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .dna-icon {
+            width: 70px; height: 70px;
+            margin: 0 auto 16px;
+            position: relative;
+        }
+        .dna-icon svg { width: 100%; height: 100%; }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px var(--green);
+            animation: blink 1.2s ease-in-out infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+        .status-text {
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        h2 {
+            font-family: 'Orbitron', monospace;
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #fff 20%, var(--green) 60%, var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 8px;
+            letter-spacing: 1px;
+        }
+
+        /* === CARD === */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 36px 32px;
+            position: relative;
+            overflow: hidden;
+            box-shadow:
+                0 30px 60px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.05),
+                var(--glow-green);
+        }
+
+        /* Top shimmer line */
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--green), var(--cyan), transparent);
+            animation: shimmerLine 4s ease-in-out infinite;
+        }
+        @keyframes shimmerLine {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* Corner decorations */
+        .corner {
+            position: absolute;
+            width: 20px; height: 20px;
+            border-color: var(--green);
+            border-style: solid;
+            opacity: 0.5;
+        }
+        .corner-tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+        .corner-tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+        .corner-bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+        .corner-br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+        /* === FORM FIELDS === */
+        .field {
+            margin-bottom: 20px;
+            animation: fieldIn 0.6s cubic-bezier(0.16,1,0.3,1) both;
+        }
+        .field:nth-child(1) { animation-delay: 0.15s; }
+        .field:nth-child(2) { animation-delay: 0.25s; }
+        .field:nth-child(3) { animation-delay: 0.35s; }
+        .field:nth-child(4) { animation-delay: 0.45s; }
+        .field:nth-child(5) { animation-delay: 0.55s; }
+
+        @keyframes fieldIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--green);
+            margin-bottom: 8px;
+            font-family: 'Orbitron', monospace;
+        }
+        label .lbl-icon { font-size: 14px; }
+
+        /* Inputs & Selects */
+        input[type="number"],
+        select {
+            width: 100%;
+            background: rgba(16,185,129,0.04);
+            border: 1px solid rgba(16,185,129,0.2);
+            border-radius: 10px;
+            padding: 13px 18px;
+            color: var(--text);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            outline: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="number"]:focus,
+        select:focus {
+            border-color: var(--green);
+            background: rgba(16,185,129,0.08);
+            box-shadow: 0 0 0 3px rgba(16,185,129,0.1), var(--glow-green);
+            transform: translateY(-1px);
+        }
+
+        input[type="number"]:hover,
+        select:hover {
+            border-color: rgba(16,185,129,0.4);
+        }
+
+        input[type="number"]::placeholder { color: var(--muted); }
+
+        /* Select wrapper for custom arrow */
+        .select-wrap {
+            position: relative;
+        }
+        .select-wrap::after {
+            content: '▼';
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--green);
+            font-size: 10px;
+            pointer-events: none;
+            transition: transform 0.3s ease;
+        }
+        select option {
+            background: #1f2937;
+            color: var(--text);
+            padding: 8px;
+        }
+
+        /* Remove number spinner */
+        input::-webkit-inner-spin-button,
+        input::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(16,185,129,0.2), transparent);
+            margin: 24px 0;
+        }
+
+        /* === SUBMIT BUTTON === */
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #065f46, #10b981, #06b6d4);
+            background-size: 200% 200%;
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            animation: fieldIn 0.6s 0.65s cubic-bezier(0.16,1,0.3,1) both;
+            animation-fill-mode: both;
+        }
+
+        .submit-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -120%;
+            width: 50%; height: 200%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+            transform: skewX(-20deg);
+            transition: left 0.6s ease;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 40px rgba(16,185,129,0.5), 0 0 60px rgba(6,182,212,0.2);
+            background-position: right center;
+        }
+
+        .submit-btn:hover::before { left: 150%; }
+        .submit-btn:active { transform: translateY(-1px) scale(0.99); }
+
+        /* Pulse ring on button */
+        .btn-wrap { position: relative; }
+        .btn-wrap::before, .btn-wrap::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 14px;
+            border: 1px solid rgba(16,185,129,0.4);
+            animation: ringPulse 2.5s ease-out infinite;
+            pointer-events: none;
+        }
+        .btn-wrap::after { animation-delay: 1.25s; }
+        @keyframes ringPulse {
+            0% { opacity: 0.8; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.06); }
+        }
+
+        /* === FOOTER NOTE === */
+        .footer-note {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--muted);
+            font-size: 11px;
+            letter-spacing: 1px;
+            animation: fieldIn 0.6s 0.75s ease both;
+        }
+        .footer-note span { color: var(--green); }
+    </style>
+</head>
+<body>
+
+<!-- Background elements -->
+<div class="bg-grid"></div>
+<div class="bg-scan"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- Particles -->
+<div class="particle" style="left:8%;  animation-duration:14s; animation-delay:0s;   background:#10b981;"></div>
+<div class="particle" style="left:22%; animation-duration:18s; animation-delay:-5s;  background:#06b6d4;"></div>
+<div class="particle" style="left:55%; animation-duration:12s; animation-delay:-8s;  background:#10b981;"></div>
+<div class="particle" style="left:72%; animation-duration:16s; animation-delay:-2s;  background:#3b82f6;"></div>
+<div class="particle" style="left:88%; animation-duration:11s; animation-delay:-11s; background:#06b6d4;"></div>
+<div class="particle" style="left:40%; animation-duration:20s; animation-delay:-6s;  background:#10b981;"></div>
+
+<div class="wrapper">
+
+    <!-- Header -->
+    <div class="header">
+        <div class="dna-icon">
+            <svg viewBox="0 0 70 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="35" cy="35" r="28" fill="rgba(16,185,129,0.07)" stroke="rgba(16,185,129,0.4)" stroke-width="1.5" stroke-dasharray="6 3"/>
+                <circle cx="35" cy="35" r="18" fill="rgba(6,182,212,0.07)" stroke="rgba(6,182,212,0.4)" stroke-width="1" stroke-dasharray="4 4"/>
+                <circle cx="35" cy="35" r="9"  fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.7)" stroke-width="1.5"/>
+                <circle cx="35" cy="35" r="3.5" fill="#10b981"/>
+                <!-- Spikes -->
+                <line x1="35" y1="5"  x2="35" y2="15" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="35" cy="4"  r="2.5" fill="#10b981" opacity="0.9"/>
+                <line x1="35" y1="55" x2="35" y2="65" stroke="#06b6d4" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="35" cy="66" r="2.5" fill="#06b6d4" opacity="0.9"/>
+                <line x1="5"  y1="35" x2="15" y2="35" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="4"  cy="35" r="2.5" fill="#3b82f6" opacity="0.9"/>
+                <line x1="55" y1="35" x2="65" y2="35" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="66" cy="35" r="2.5" fill="#10b981" opacity="0.9"/>
+                <!-- Diagonal spikes -->
+                <line x1="15" y1="15" x2="22" y2="22" stroke="rgba(16,185,129,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="13" cy="13" r="2" fill="#10b981" opacity="0.6"/>
+                <line x1="48" y1="48" x2="55" y2="55" stroke="rgba(6,182,212,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="57" cy="57" r="2" fill="#06b6d4" opacity="0.6"/>
+                <line x1="55" y1="15" x2="48" y2="22" stroke="rgba(59,130,246,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="57" cy="13" r="2" fill="#3b82f6" opacity="0.6"/>
+                <line x1="15" y1="55" x2="22" y2="48" stroke="rgba(16,185,129,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="13" cy="57" r="2" fill="#10b981" opacity="0.6"/>
+            </svg>
+        </div>
+        <div class="status-bar">
+            <div class="status-dot"></div>
+            <div class="status-text">System Active</div>
+        </div>
+        <h2>COVID Prediction</h2>
+        <p class="subtitle">Enter patient data for AI-based risk analysis</p>
+    </div>
+
+    <!-- Form Card -->
+    <div class="card">
+        <div class="corner corner-tl"></div>
+        <div class="corner corner-tr"></div>
+        <div class="corner corner-bl"></div>
+        <div class="corner corner-br"></div>
+
+        <form action="/predict" method="post">
+
+            <!-- Age -->
+            <div class="field">
+                <label><span class="lbl-icon">🔢</span> Age</label>
+                <input type="number" name="age" placeholder="Enter patient age" min="1" max="120" required>
+            </div>
+
+            <!-- Gender -->
+            <div class="field">
+                <label><span class="lbl-icon">👤</span> Gender</label>
+                <div class="select-wrap">
+                    <select name="gender" required>
+                        <option value="" disabled selected>Select gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Fever -->
+            <div class="field">
+                <label><span class="lbl-icon">🌡️</span> Fever (°F)</label>
+                <input type="number" name="fever" step="0.1" placeholder="e.g. 101.5" required>
+            </div>
+
+            <!-- Cough -->
+            <div class="field">
+                <label><span class="lbl-icon">😷</span> Cough</label>
+                <div class="select-wrap">
+                    <select name="cough" required>
+                        <option value="" disabled selected>Select severity</option>
+                        <option value="Mild">Mild</option>
+                        <option value="Strong">Strong</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- City -->
+            <div class="field">
+                <label><span class="lbl-icon">🏙️</span> City</label>
+                <div class="select-wrap">
+                    <select name="city" required>
+                        <option value="" disabled selected>Select your city</option>
+                        <option value="Bangalore">Bangalore</option>
+                        <option value="Delhi">Delhi</option>
+                        <option value="Kolkata">Kolkata</option>
+                        <option value="Mumbai">Mumbai</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="btn-wrap">
+                <button type="submit" class="submit-btn">⚡ Submit &amp; Analyze</button>
+            </div>
+
+        </form>
+    </div>
+
+    <p class="footer-note">Powered by <span>AI Diagnostics Engine</span> · Data encrypted &amp; secure</p>
+</div>
+
+</body>
+</html>
